@@ -17,6 +17,8 @@
   #go{margin-top:12px;background:none;color:inherit;border:1px solid rgba(255,214,170,.55);padding:12px 38px;letter-spacing:.4em;font-size:13px;cursor:pointer;
     text-transform:uppercase;transition:all .3s}
   #go:hover{background:rgba(255,190,120,.16);border-color:#ffd9a8;box-shadow:0 0 28px rgba(255,160,70,.35)}
+  #dl{font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:inherit;opacity:.6;text-decoration:none;border-bottom:1px solid rgba(255,214,170,.35);padding-bottom:2px;cursor:pointer}
+  #dl:hover{opacity:1}
   #keys{display:grid;grid-template-columns:auto auto;gap:6px 22px;font-size:12px;opacity:.75;letter-spacing:.12em;margin-top:10px;text-align:left}
   #keys b{font-weight:500;color:#ffcf9a}
   #hud{position:fixed;left:0;right:0;bottom:12px;text-align:center;font-size:11px;letter-spacing:.2em;opacity:0;transition:opacity 1s;pointer-events:none;text-transform:uppercase;text-shadow:0 1px 6px #000;z-index:4}
@@ -28,8 +30,8 @@
 <body>
 <canvas id="c"></canvas>
 <div id="intro">
-  <h2>Sunset &middot; Dirt road &middot; Driver's view</h2>
-  <h1>GOLDEN HOUR</h1>
+  <h2>Afternoon &middot; Pine forest &middot; Driver's view</h2>
+  <h1>FOREST DRIVE</h1>
   <div id="keys">
     <span><b>W / &uarr;</b> throttle</span><span><b>S / &darr;</b> brake &amp; reverse</span>
     <span><b>A D / &larr; &rarr;</b> steer</span><span><b>Space</b> handbrake</span>
@@ -37,7 +39,19 @@
     <span><b>M</b> mute</span><span><b>R</b> back on the road</span>
   </div>
   <button id="go">Start engine</button>
+  <a id="dl" href="#">&darr; Download game (.html)</a>
 </div>
+<script>
+// save this page as one self-contained file that runs offline by double-clicking
+document.getElementById('dl').addEventListener('click', function (e) {
+  e.preventDefault(); e.stopPropagation();
+  var html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  var url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  var a = document.createElement('a'); a.href = url; a.download = 'forest-drive.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+});
+</script>
 <div id="hud"><span><b id="spd">0</b> km/h</span><span>C cinema bars</span><span>M mute</span><span>R reset</span><span>H hide</span></div>
 <!--SCRIPT-->
 </body>

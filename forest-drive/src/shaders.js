@@ -72,13 +72,13 @@ vec4 clouds(vec3 dir, vec3 sky, vec3 sunC){
   vec2 uv=dir.xz/(dir.y+0.12);
   vec2 q=uv*vec2(0.55,1.4)+vec2(uTime*0.004,0.0);
   float n=fbm(q*1.2+3.0);
-  float cov=smoothstep(0.5,0.82,n+0.16*fbm(q*4.0));
+  float cov=smoothstep(0.6,0.86,n+0.16*fbm(q*4.0));
   float thin=smoothstep(0.35,0.8,fbm(uv*vec2(0.3,2.4)+11.0));
-  float dens=clamp(cov*0.8+thin*0.3,0.0,1.0);
+  float dens=clamp(cov*0.85+thin*0.1,0.0,1.0);
   float mu=max(dot(dir,uSunDir),0.0);
-  // sun-lit undersides glow orange/pink, far side stays dusky violet
-  vec3 lit=sunC*(1.0+3.5*pow(mu,3.0))*vec3(1.0,0.8,0.75);
-  vec3 shade=vec3(0.30,0.16,0.28)+sky*0.35;
+  // fair-weather cumulus: bright sunlit tops, cool grey-blue undersides
+  vec3 lit=sunC*(1.0+1.5*pow(mu,4.0));
+  vec3 shade=sunC*0.38*vec3(0.82,0.87,0.95)+sky*0.5;
   float edge=clamp(fbm(q*1.2+3.4)-n+0.5,0.0,1.0);
   vec3 col=mix(shade,lit,clamp(0.35+edge*0.9+pow(mu,2.0)*0.6,0.0,1.0));
   float fade=smoothstep(0.11,0.4,dir.y);

@@ -31,7 +31,7 @@ const scene = new THREE.Scene();
 const post = new Post(renderer);
 
 /* ------------------------------------------------------------ sun (low, golden hour, on the left) */
-const SUN_AZ = 19 * Math.PI / 180, SUN_EL = 19 * Math.PI / 180;
+const SUN_AZ = 35 * Math.PI / 180, SUN_EL = 40 * Math.PI / 180;
 const sunDir = new THREE.Vector3(-Math.sin(SUN_AZ) * Math.cos(SUN_EL), Math.sin(SUN_EL), -Math.cos(SUN_AZ) * Math.cos(SUN_EL)).normalize();
 
 function sunTransmittance(sun) {
