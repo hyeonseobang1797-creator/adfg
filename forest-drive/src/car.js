@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildCockpit } from './cockpit.js';
 
 export const EYE = new THREE.Vector3(-0.36, 1.26, 0.25);
 
@@ -99,68 +100,11 @@ export function buildCar() {
   const hood = new THREE.Mesh(hoodGeometry(), paint);
   hood.receiveShadow = true; group.add(hood);
 
-  // --- dash (main + instrument binnacle)
-  const dashProfile = [[-0.99, 0.60], [-0.99, 0.9], [-0.92, 0.935], [-0.74, 0.97], [-0.58, 0.96], [-0.44, 0.925], [-0.34, 0.86], [-0.34, 0.6]];
-  const dash = new THREE.Mesh(dashGeometry(dashProfile, -0.93, 0.93), leather);
-  dash.castShadow = dash.receiveShadow = true; group.add(dash);
-  const binProfile = [[-0.86, 0.9], [-0.86, 1.04], [-0.66, 1.055], [-0.52, 1.03], [-0.5, 0.985], [-0.5, 0.86]];
-  const binn = new THREE.Mesh(dashGeometry(binProfile, -0.66, -0.06), leatherSoft);
-  binn.castShadow = binn.receiveShadow = true; group.add(binn);
-
-  // --- gauge cluster (emissive canvas) behind a glass pane
-  const gc = document.createElement('canvas'); gc.width = 1024; gc.height = 360;
-  const gx = gc.getContext('2d');
-  const gaugeTex = new THREE.CanvasTexture(gc); gaugeTex.colorSpace = THREE.SRGBColorSpace; gaugeTex.anisotropy = 8;
-  const gaugeMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: gaugeTex, emissiveIntensity: 3.4, roughness: 0.6 });
-  const cluster = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.176), gaugeMat);
-  const clusterPos = new THREE.Vector3(-0.36, 0.94, -0.44);
-  cluster.position.copy(clusterPos);
-  cluster.rotation.x = -Math.atan2(EYE.y - clusterPos.y, EYE.z - clusterPos.z);
-  group.add(cluster);
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 1.0 });
-  const cglass = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.19), glassMat);
-  cglass.position.copy(clusterPos).add(new THREE.Vector3(0, 0.004, 0.012)); cglass.rotation.copy(cluster.rotation);
-  group.add(cglass);
-
-  // --- centre infotainment screen
-  const sc = document.createElement('canvas'); sc.width = 384, sc.height = 216;
-  const sx = sc.getContext('2d');
-  const screenTex = new THREE.CanvasTexture(sc); screenTex.colorSpace = THREE.SRGBColorSpace;
-  const screenMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: screenTex, emissiveIntensity: 1.6, roughness: 0.3 });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.14), screenMat);
-  screen.position.set(0.1, 1.045, -0.76); screen.rotation.x = -0.52;
-  group.add(screen);
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.16, 0.03), plastic);
-  bezel.position.set(0.1, 1.035, -0.775); bezel.rotation.x = -0.52; bezel.castShadow = true; group.add(bezel);
-
-  // --- air vents
-  for (const vx of [0.42, -0.9 + 0.0]) {
-    if (vx < -0.5) continue;
-    const v = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.02), plastic); v.position.set(vx, 0.965, -0.6); v.rotation.x = -0.35; group.add(v);
-    for (let k = 0; k < 5; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.003, 0.012), trim); s.position.set(vx, 0.94 + k * 0.01, -0.59); s.rotation.x = -0.35; group.add(s); }
-  }
-
-  // --- steering wheel
-  const wheelPivot = new THREE.Group();
-  wheelPivot.position.set(-0.36, 0.89, -0.3);
-  wheelPivot.rotation.x = -25 * Math.PI / 180;
-  const wheelSpin = new THREE.Group(); wheelPivot.add(wheelSpin);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.0175, 18, 64), leather); rim.castShadow = true; wheelSpin.add(rim);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.066, 0.05, 28), plastic); hub.rotation.x = Math.PI / 2; hub.position.z = -0.01; hub.castShadow = true; wheelSpin.add(hub);
-  const badge = new THREE.Mesh(new THREE.CircleGeometry(0.03, 24), trim); badge.position.z = 0.017; wheelSpin.add(badge);
-  for (const a of [Math.PI * 0.5 - 0.02, Math.PI * 1.16, Math.PI * -0.16 + 0.02]) {
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.016), plastic);
-    sp.position.set(Math.cos(a) * 0.1, Math.sin(a) * 0.1, -0.012); sp.rotation.z = a;
-    sp.castShadow = true; wheelSpin.add(sp);
-    const ac = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.004, 0.018), trim); ac.position.copy(sp.position); ac.position.z += 0.001; ac.rotation.z = a; wheelSpin.add(ac);
-  }
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.3, 18), plastic);
-  col.visible = false;
-  group.add(wheelPivot);
-
+  const cp = buildCockpit(group, { leather, plastic, trim, bump });
+  const dash = cp.dash;
   // --- A-pillars, roof, doors, mirrors
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x111112, roughness: 0.7 });
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2d, roughness: 0.85, bumpMap: bump, bumpScale: 0.4 });
   for (const sgn of [-1, 1]) {
     const p = beam(V(sgn * 0.88, 0.95, -0.62), V(sgn * 0.93, 1.52, -0.02), 0.04, 0.06, pillarMat);
     p.castShadow = p.receiveShadow = true; group.add(p);
@@ -215,66 +159,10 @@ export function buildCar() {
   const ghost = new THREE.Mesh(dash.geometry, ghostMat);
   ghost.matrixAutoUpdate = false; ghost.matrix.copy(refl); ghost.renderOrder = 11; group.add(ghost);
 
-  const fill = new THREE.PointLight(0xffa766, 1.4, 3.2, 2); fill.position.set(0.15, 1.28, -0.15); group.add(fill);
+  const fill = new THREE.PointLight(0xffb27a, 3.2, 3.2, 2); fill.position.set(0.15, 1.3, -0.1); group.add(fill);
+  const skyFill = new THREE.PointLight(0xcfdcff, 2.2, 2.6, 2); skyFill.position.set(-0.25, 1.4, -0.62); group.add(skyFill);
   group.traverse((o) => { if (o.isMesh && o !== hood) o.receiveShadow = o.receiveShadow || o.material === leather || o.material === leatherSoft || o.material === plastic; });
 
-  /* --------------------------- dynamic displays --------------------------- */
-  const amber = 'rgba(255,196,128,';
-  function drawGauge(cx, cy, r, val, max, ticks, labelFn, redFrom, unit) {
-    gx.save(); gx.translate(cx, cy);
-    gx.strokeStyle = 'rgba(255,170,90,.35)'; gx.lineWidth = 3; gx.beginPath(); gx.arc(0, 0, r + 8, 0, 7); gx.stroke();
-    const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
-    for (let i = 0; i <= ticks; i++) {
-      const t = i / ticks, a = a0 + (a1 - a0) * t;
-      const major = i % 2 === 0, inner = r - (major ? 26 : 14);
-      const red = redFrom !== undefined && t >= redFrom;
-      gx.strokeStyle = red ? 'rgba(255,60,40,.95)' : amber + '.95)'; gx.lineWidth = major ? 4 : 2;
-      gx.beginPath(); gx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner); gx.lineTo(Math.cos(a) * r, Math.sin(a) * r); gx.stroke();
-      if (major) {
-        gx.fillStyle = red ? 'rgba(255,90,70,.95)' : amber + '.95)'; gx.font = '600 24px system-ui,Arial'; gx.textAlign = 'center'; gx.textBaseline = 'middle';
-        gx.fillText(labelFn(i / 2), Math.cos(a) * (r - 52), Math.sin(a) * (r - 52));
-      }
-    }
-    gx.font = '600 20px system-ui,Arial'; gx.fillStyle = amber + '.7)'; gx.textAlign = 'center'; gx.fillText(unit, 0, r * 0.52);
-    const v = Math.min(Math.max(val / max, 0), 1), ang = a0 + (a1 - a0) * v;
-    gx.shadowColor = 'rgba(255,60,30,1)'; gx.shadowBlur = 18; gx.strokeStyle = '#ff4a2a'; gx.lineWidth = 6; gx.lineCap = 'round';
-    gx.beginPath(); gx.moveTo(Math.cos(ang) * 22, Math.sin(ang) * 22); gx.lineTo(Math.cos(ang) * (r - 8), Math.sin(ang) * (r - 8)); gx.stroke();
-    gx.shadowBlur = 0; gx.fillStyle = '#1b1210'; gx.beginPath(); gx.arc(0, 0, 22, 0, 7); gx.fill(); gx.strokeStyle = 'rgba(255,170,90,.6)'; gx.lineWidth = 3; gx.stroke();
-    gx.restore();
-  }
-  function setGauges(kmh, rpm, gear, fuel, heading) {
-    gx.fillStyle = '#050403'; gx.fillRect(0, 0, 1024, 360);
-    gx.fillStyle = 'rgba(255,150,70,.05)'; gx.beginPath(); gx.arc(250, 185, 170, 0, 7); gx.arc(774, 185, 170, 0, 7); gx.fill();
-    drawGauge(250, 185, 150, rpm, 8000, 16, (i) => String(i), 0.84, 'x1000 rpm');
-    drawGauge(774, 185, 150, kmh, 240, 24, (i) => String(i * 20), undefined, 'km/h');
-    gx.textAlign = 'center'; gx.textBaseline = 'middle';
-    gx.fillStyle = 'rgba(255,224,170,1)'; gx.font = '700 86px system-ui,Arial'; gx.fillText(String(Math.round(kmh)), 512, 150);
-    gx.font = '600 22px system-ui,Arial'; gx.fillStyle = amber + '.7)'; gx.fillText('KM/H', 512, 200);
-    gx.font = '700 54px system-ui,Arial'; gx.fillStyle = gear === 'R' ? '#ff7050' : '#ffd9a0'; gx.fillText(gear === 0 ? 'N' : String(gear), 512, 262);
-    gx.fillStyle = amber + '.25)'; gx.fillRect(420, 315, 184, 10);
-    gx.fillStyle = fuel < 0.15 ? '#ff5030' : '#ffb868'; gx.fillRect(420, 315, 184 * fuel, 10);
-    gx.font = '600 16px system-ui,Arial'; gx.fillStyle = amber + '.6)'; gx.fillText('FUEL', 512, 340);
-    gx.fillStyle = 'rgba(120,255,180,.9)'; gx.beginPath(); gx.arc(430, 40, 8, 0, 7); gx.fill();
-    gx.fillStyle = 'rgba(80,170,255,.9)'; gx.beginPath(); gx.arc(594, 40, 8, 0, 7); gx.fill();
-    gaugeTex.needsUpdate = true;
-  }
-  function setScreen(heading, clock, roadOffset, curve) {
-    sx.fillStyle = '#04070b'; sx.fillRect(0, 0, 384, 216);
-    // little map: road ribbon
-    sx.save(); sx.beginPath(); sx.rect(8, 8, 250, 200); sx.clip();
-    sx.fillStyle = '#0b1722'; sx.fillRect(8, 8, 250, 200);
-    sx.strokeStyle = 'rgba(90,200,255,.9)'; sx.lineWidth = 7; sx.lineCap = 'round'; sx.beginPath();
-    for (let i = 0; i <= 20; i++) { const t = i / 20, x = 133 - roadOffset * 3 + Math.sin(t * 3 + curve) * 38 * (1 - t) + curve * 40 * t * t, y = 200 - t * 190; if (i === 0) sx.moveTo(x, y); else sx.lineTo(x, y); }
-    sx.stroke();
-    sx.fillStyle = '#ffb060'; sx.beginPath(); sx.moveTo(133, 170); sx.lineTo(120, 196); sx.lineTo(133, 189); sx.lineTo(146, 196); sx.closePath(); sx.fill();
-    sx.restore();
-    sx.fillStyle = '#ffd9a0'; sx.font = '700 44px system-ui,Arial'; sx.textAlign = 'left'; sx.fillText(clock, 272, 56);
-    sx.font = '600 22px system-ui,Arial'; sx.fillStyle = 'rgba(160,210,255,.9)'; sx.fillText('11 °C', 272, 92);
-    sx.fillStyle = '#ffb868'; sx.font = '700 40px system-ui,Arial'; sx.fillText(String(Math.round(heading)).padStart(3, '0') + '°', 272, 150);
-    sx.font = '500 18px system-ui,Arial'; sx.fillStyle = 'rgba(255,200,140,.6)'; sx.fillText('HEADING', 272, 176);
-    screenTex.needsUpdate = true;
-  }
-
   group.traverse((o) => { if (o.isMesh) shadowers.push(o); });
-  return { group, wheelSpin, setGauges, setScreen, paint, ghostMat, wsMat, gaugeMat };
+  return { group, wheelSpin: cp.wheelSpin, setGauges: cp.setGauges, setScreen: cp.setScreen, updateArms: cp.updateArms, paint, ghostMat, wsMat };
 }

@@ -25,7 +25,7 @@ renderer.toneMapping = THREE.NoToneMapping;       // tone mapping (ACES) is done
 renderer.autoClear = false;
 renderer.setClearColor(0x000000, 1);
 
-const FOV = 54;
+const FOV = 62;
 const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.05, 3000);
 const scene = new THREE.Scene();
 const post = new Post(renderer);
@@ -155,6 +155,7 @@ function step(dt) {
   car.group.rotation.set(veh.pitch.x, veh.yaw, veh.roll.x);
   car.wheelSpin.rotation.z = THREE.MathUtils.lerp(car.wheelSpin.rotation.z, veh.steer * 7.5, Math.min(1, dt * 20));
   car.group.updateMatrixWorld(true);
+  car.updateArms();
 
   world.update(veh.x, veh.z, car.group.position);
   veh.trees = world.trees;
@@ -174,7 +175,7 @@ function step(dt) {
   look.yaw += (look.ty - look.yaw) * Math.min(1, dt * 8); look.pitch += (look.tp - look.pitch) * Math.min(1, dt * 8);
   const localEye = tmpV.set(EYE.x + head.x + shx, EYE.y + head.y + shy, EYE.z + head.z + shz);
   camera.position.copy(car.group.localToWorld(localEye));
-  tmpQ.setFromEuler(new THREE.Euler(-0.012 + look.pitch + noise1(t * 3.1, 2) * sh * 0.9 - veh.axL * 0.0012, look.yaw + veh.steer * 0.12 + noise1(t * 2.2, 7) * sh * 0.7, noise1(t * 2.6, 3) * sh * 0.8 + head.x * 0.5, 'YXZ'));
+  tmpQ.setFromEuler(new THREE.Euler(-0.095 + look.pitch + noise1(t * 3.1, 2) * sh * 0.9 - veh.axL * 0.0012, look.yaw + veh.steer * 0.12 + noise1(t * 2.2, 7) * sh * 0.7, noise1(t * 2.6, 3) * sh * 0.8 + head.x * 0.5, 'YXZ'));
   camera.quaternion.copy(car.group.quaternion).multiply(tmpQ);
   camera.updateMatrixWorld(true);
   camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
