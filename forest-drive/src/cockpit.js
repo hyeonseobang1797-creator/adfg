@@ -106,12 +106,12 @@ function makeCanvas(w, h) {
 function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
 
 export function buildCockpit(group, { leather, plastic, trim, bump }) {
-  const soft = new THREE.MeshPhysicalMaterial({ color: 0x232427, roughness: 0.62, bumpMap: bump, bumpScale: 0.35, sheen: 0.25, sheenRoughness: 0.8, sheenColor: 0x4a4a50, envMapIntensity: 1.5, side: THREE.DoubleSide });
+  const soft = new THREE.MeshPhysicalMaterial({ color: 0x3a3c41, roughness: 0.6, bumpMap: bump, bumpScale: 0.35, sheen: 0.25, sheenRoughness: 0.8, sheenColor: 0x4a4a50, envMapIntensity: 1.5, side: THREE.DoubleSide });
   const piano = new THREE.MeshPhysicalMaterial({ color: 0x08080a, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.6 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dbe0, metalness: 1, roughness: 0.16, envMapIntensity: 1.6 });
   const satin = new THREE.MeshStandardMaterial({ color: 0x9da2a8, metalness: 1, roughness: 0.38, envMapIntensity: 1.4 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9 });
-  const wheelLeather = new THREE.MeshPhysicalMaterial({ color: 0x1b1b1d, roughness: 0.5, bumpMap: bump, bumpScale: 0.9, sheen: 0.4, sheenRoughness: 0.6, sheenColor: 0x555560, envMapIntensity: 1.3 });
+  const wheelLeather = new THREE.MeshPhysicalMaterial({ color: 0x26272a, roughness: 0.48, bumpMap: bump, bumpScale: 0.9, sheen: 0.4, sheenRoughness: 0.6, sheenColor: 0x555560, envMapIntensity: 1.3 });
   const skin = new THREE.MeshPhysicalMaterial({ color: 0xa88473, roughness: 0.55, sheen: 0.3, sheenRoughness: 0.5, sheenColor: 0xd08070, clearcoat: 0.06, clearcoatRoughness: 0.6, emissive: 0x1a0805, emissiveIntensity: 0.25, envMapIntensity: 1.1 });
   const nail = new THREE.MeshPhysicalMaterial({ color: 0xe9b8a4, roughness: 0.25, clearcoat: 0.6 });
 

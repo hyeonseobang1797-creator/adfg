@@ -88,7 +88,7 @@ export function buildCar() {
 
   const bump = grainBump(); bump.repeat.set(6, 6);
   const leather = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 0.5, bumpMap: bump, bumpScale: 0.6, envMapIntensity: 1.0 });
-  const leatherSoft = new THREE.MeshStandardMaterial({ color: 0x22201e, roughness: 0.62, bumpMap: bump, bumpScale: 0.8, envMapIntensity: 0.9 });
+  const leatherSoft = new THREE.MeshStandardMaterial({ color: 0x3a3a3d, roughness: 0.62, bumpMap: bump, bumpScale: 0.8, envMapIntensity: 0.9 });
   const plastic = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.42, metalness: 0.0, envMapIntensity: 1.0 });
   const trim = new THREE.MeshStandardMaterial({ color: 0xb4b7ba, roughness: 0.28, metalness: 1.0 });
   const matte = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.85 });
@@ -159,8 +159,8 @@ export function buildCar() {
   const ghost = new THREE.Mesh(dash.geometry, ghostMat);
   ghost.matrixAutoUpdate = false; ghost.matrix.copy(refl); ghost.renderOrder = 11; group.add(ghost);
 
-  const fill = new THREE.PointLight(0xffb27a, 3.2, 3.2, 2); fill.position.set(0.15, 1.3, -0.1); group.add(fill);
-  const skyFill = new THREE.PointLight(0xcfdcff, 2.2, 2.6, 2); skyFill.position.set(-0.25, 1.4, -0.62); group.add(skyFill);
+  const fill = new THREE.PointLight(0xffc49a, 5.0, 3.4, 2); fill.position.set(0.15, 1.3, -0.1); group.add(fill);
+  const skyFill = new THREE.PointLight(0xd8e4ff, 4.0, 2.8, 2); skyFill.position.set(-0.25, 1.4, -0.62); group.add(skyFill);
   group.traverse((o) => { if (o.isMesh && o !== hood) o.receiveShadow = o.receiveShadow || o.material === leather || o.material === leatherSoft || o.material === plastic; });
 
   group.traverse((o) => { if (o.isMesh) shadowers.push(o); });
