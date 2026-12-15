@@ -33,15 +33,24 @@ export function roadDist(x, z) {
   return Math.abs(x - roadX(z)) / Math.sqrt(1 + s * s);
 }
 
+const ramp = (t) => (t > 0 ? Math.sqrt(t * t + 4) - 2 : 0);
+/** signed lateral offset from the centreline; negative = driver's left (uphill bank) */
+export function roadSide(x, z) { const s = roadDX(z); return (x - roadX(z)) / Math.sqrt(1 + s * s); }
+
 export function groundHeight(x, z) {
-  const d = roadDist(x, z);
+  const d = roadDist(x, z), l = roadSide(x, z);
+  // the track is cut into a hillside: steep bank rising on the left, slope falling away on the right
+  const bankN = fbm(z * 0.013 + 31, 7.7, 2);
+  const up = 30 * Math.tanh(ramp(-l - 4.4) * (0.72 + 0.4 * bankN) / 30);
+  const down = -9 * Math.tanh(ramp(l - 5.2) * 0.2 / 9);
   const blend = sstep(4.5, 30, d);
   const big = (fbm(x * 0.006, z * 0.006, 4) - 0.45) * 2 * 15;
   const mid = (fbm(x * 0.021 + 5, z * 0.021 + 3, 3) - 0.5) * 2 * 2.2;
   const micro = (fbm(x * 0.17, z * 0.17, 2) - 0.5) * 0.14;
-  const ditch = -0.35 * Math.exp(-Math.pow((d - 5.6) / 1.5, 2));
+  const ditch = -0.3 * Math.exp(-Math.pow((-l - 4.6) / 0.9, 2));
   const crown = 0.1 * (1 - sstep(0, ROAD_HALF, d));
-  return roadY(z) + (big + mid) * blend + micro + ditch + crown;
+  const lumps = (fbm(x * 0.09 + 3, z * 0.09 - 5, 3) - 0.5) * 1.6 * sstep(5, 12, d);
+  return roadY(z) + up + down + (big * 0.7 + mid) * blend + lumps + micro + ditch + crown;
 }
 
 export class Terrain {

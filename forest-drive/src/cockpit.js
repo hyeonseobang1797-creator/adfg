@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { EYE } from './car.js';
-import { makeHandMesh } from './hand.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const sstep = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
@@ -49,20 +48,6 @@ function rimCurve(r = 0.185, flat = -0.148) {
   return new THREE.CatmullRomCurve3(pts, true, 'centripetal');
 }
 
-/* ------------------------------------------------------------------ hands */
-function capsule(a, b, r, mat, r2 = r) {
-  const len = Math.max(a.distanceTo(b), 1e-4);
-  const g = new THREE.CylinderGeometry(r2, r, len, 14, 1, true);
-  const m = new THREE.Mesh(g, mat);
-  m.position.copy(a).add(b).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
-  m.castShadow = true; m.receiveShadow = true;
-  return m;
-}
-function ball(p, r, mat, sx = 1, sy = 1, sz = 1) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 12), mat);
-  m.position.copy(p); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; return m;
-}
 /* ------------------------------------------------------------------ displays */
 function makeCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -78,9 +63,6 @@ export function buildCockpit(group, { leather, plastic, trim, bump }) {
   const satin = new THREE.MeshStandardMaterial({ color: 0x9da2a8, metalness: 1, roughness: 0.38, envMapIntensity: 1.4 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9 });
   const wheelLeather = new THREE.MeshPhysicalMaterial({ color: 0x26272a, roughness: 0.48, bumpMap: bump, bumpScale: 0.9, sheen: 0.4, sheenRoughness: 0.6, sheenColor: 0x555560, envMapIntensity: 1.3 });
-  const handSkin = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.52, sheen: 0.35, sheenRoughness: 0.45, sheenColor: 0xd88070, clearcoat: 0.08, clearcoatRoughness: 0.55, emissive: 0x1c0806, emissiveIntensity: 0.25, envMapIntensity: 1.1 });
-  const skin = new THREE.MeshPhysicalMaterial({ color: 0xb08672, roughness: 0.55, sheen: 0.3, sheenRoughness: 0.5, sheenColor: 0xd08070, clearcoat: 0.06, clearcoatRoughness: 0.6, emissive: 0x1a0805, emissiveIntensity: 0.25, envMapIntensity: 1.1 });
-  const nail = new THREE.MeshPhysicalMaterial({ color: 0xe9b8a4, roughness: 0.25, clearcoat: 0.6 });
 
   /* dash */
   const dash = new THREE.Mesh(dashGeometry(), soft);
@@ -170,47 +152,7 @@ export function buildCockpit(group, { leather, plastic, trim, bump }) {
   const shroud = rbox(0.12, 0.1, 0.28, 0.035, plastic); shroud.position.set(0, -0.035, -0.17); wheelPivot.add(shroud);
   for (const sg of [-1, 1]) { const st = rbox(0.09, 0.012, 0.014, 0.005, rubber, 2); st.position.set(sg * 0.1, -0.02, -0.1); st.rotation.z = sg * -0.15; wheelPivot.add(st); }
 
-  /* hands + forearms */
-  const hands = new THREE.Group(); wheelPivot.add(hands);
-  const rc = rimCurve();
-  const gripAt = (ang) => { // nearest rim point at angle (radians, 0 = 3 o'clock)
-    let best = null, bd = 1e9;
-    for (let i = 0; i < 400; i++) { const p = rc.getPoint(i / 400); const a = Math.atan2(p.y, p.x); const d = Math.abs(Math.atan2(Math.sin(a - ang), Math.cos(a - ang))); if (d < bd) { bd = d; best = p; } }
-    return best;
-  };
-  const sides = [];
-  for (const [ang, ts] of [[Math.PI * 0.84, -1], [Math.PI * 0.16, 1]]) {
-    const p = gripAt(ang);
-    const rd = V(p.x, p.y, 0).normalize(), N = V(0, 0, 1), T = new THREE.Vector3().crossVectors(N, rd);
-    const elbow = V(-0.36 + (ts < 0 ? -0.31 : 0.3), 0.76, 0.2);
-    const handM = new THREE.Matrix4().makeBasis(rd, T, N).setPosition(p);
-    wheelPivot.updateMatrix();
-    const elbowLocal = elbow.clone().applyMatrix4(wheelPivot.matrix.clone().multiply(handM).invert());
-    const hnd = makeHandMesh(handSkin, nail, ts, RT, 0.185, elbowLocal);
-    hnd.group.matrixAutoUpdate = false;
-    hnd.group.matrix.copy(handM);
-    hands.add(hnd.group);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0265, 0.05, 1, 28, 1, true), skin); arm.castShadow = arm.receiveShadow = true; group.add(arm);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 1, 20, 1, false), new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.9, bumpMap: bump, bumpScale: 1.2 })); sleeve.castShadow = true; group.add(sleeve);
-    let band = null;
-    if (ts < 0) { band = new THREE.Mesh(new THREE.TorusGeometry(0.0285, 0.0055, 8, 28), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, metalness: 0.6, roughness: 0.35 })); group.add(band); }
-    sides.push({ wrist: hnd.wrist, elbow, arm, sleeve, band });
-  }
-  const wp = new THREE.Vector3(), dir = new THREE.Vector3(), up = V(0, 1, 0), inv = new THREE.Matrix4();
-  function updateArms() {
-    hands.rotation.z = THREE.MathUtils.clamp(wheelSpin.rotation.z, -1.15, 1.15);
-    hands.updateMatrixWorld(true);
-    inv.copy(group.matrixWorld).invert();
-    for (const s of sides) {
-      s.wrist.getWorldPosition(wp).applyMatrix4(inv);
-      dir.copy(wp).sub(s.elbow); const len = dir.length(); dir.normalize();
-      s.arm.position.copy(s.elbow).addScaledVector(dir, len / 2); s.arm.quaternion.setFromUnitVectors(up, dir); s.arm.scale.set(1, len, 1);
-      const sl = len * 0.45;
-      s.sleeve.position.copy(s.elbow).addScaledVector(dir, sl / 2 - 0.02); s.sleeve.quaternion.copy(s.arm.quaternion); s.sleeve.scale.set(1, sl, 1);
-      if (s.band) { s.band.position.copy(wp).addScaledVector(dir, -0.045); s.band.quaternion.setFromUnitVectors(V(0, 0, 1), dir); }
-    }
-  }
-  updateArms();
+  function updateArms() {}
 
   /* ------------------------------ display drawing ------------------------------ */
   const g = cl.g;

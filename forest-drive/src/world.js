@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLSL_NOISE, SKY_VERT, SKY_FRAG } from './shaders.js';
-import { Terrain, groundHeight, roadDist, hash2, fbm, vnoise } from './terrain.js';
+import { Terrain, groundHeight, roadDist, roadSide, hash2, fbm, vnoise } from './terrain.js';
 
 export const U = {
   uTime: { value: 0 },
@@ -36,21 +36,23 @@ function leafTexture() {
     }
   });
 }
-function pineTexture() {
-  return canvasTex(256, 512, (g, w, h) => {
-    g.strokeStyle = '#4a3a28'; g.lineWidth = 7; g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, 6); g.stroke();
-    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 150; i++) {
-      const y = 14 + rnd() * (h - 14), side = rnd() < 0.5 ? -1 : 1;
-      const len = (0.25 + 0.75 * (y / h)) * (w * 0.5) * (0.75 + rnd() * 0.35);
-      const a = (0.5 + rnd() * 0.55) * side;
-      g.strokeStyle = `hsl(${105 + rnd() * 40},${30 + rnd() * 25}%,${pass ? 22 + rnd() * 14 : 32 + rnd() * 18}%)`; g.lineWidth = 3.5 + rnd() * 3; g.lineCap = 'round';
-      const ex = w / 2 + Math.sin(a) * len, ey = y - Math.cos(a) * len * 0.45 + 10;
-      g.beginPath(); g.moveTo(w / 2, y); g.quadraticCurveTo(w / 2 + Math.sin(a) * len * 0.5, y - 10, ex, ey); g.stroke();
-      // needle fringe
-      for (let k = 0; k < 6; k++) {
-        const t = 0.25 + k * 0.13, px = w / 2 + (ex - w / 2) * t, py = y + (ey - y) * t - 4;
-        g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (rnd() - 0.5) * 16, py + 10 + rnd() * 10); g.stroke();
+function tuftTexture() {
+  // a clump of pine needle tufts on twigs, seen from outside the crown
+  return canvasTex(256, 256, (g, w, h) => {
+    const cx = w / 2, cy = h / 2, tufts = [];
+    for (let i = 0; i < 26; i++) { const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 86; tufts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.85]); }
+    g.lineCap = 'round';
+    g.strokeStyle = '#3b2c1e'; g.lineWidth = 3.5;
+    for (const [x, y] of tufts) { g.beginPath(); g.moveTo(cx + (x - cx) * 0.3, cy + 40 + (y - cy) * 0.2); g.quadraticCurveTo(cx + (x - cx) * 0.6, y + 14, x, y); g.stroke(); }
+    for (const pass of [0, 1, 2]) for (const [x, y] of tufts) {
+      const n = pass === 2 ? 14 : 26;
+      for (let k = 0; k < n; k++) {
+        const a = rnd() * Math.PI * 2, L = (pass === 2 ? 14 : 20) + rnd() * 20;
+        const l = pass === 0 ? 13 + rnd() * 8 : pass === 1 ? 20 + rnd() * 12 : 34 + rnd() * 14;
+        g.strokeStyle = `hsl(${88 + rnd() * 28},${30 + rnd() * 22}%,${l}%)`; g.lineWidth = pass === 2 ? 1.6 : 2.6;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5, y + Math.sin(a) * L * 0.5 - 4, x + Math.cos(a) * L, y + Math.sin(a) * L * 0.8 + 3); g.stroke();
       }
+      g.fillStyle = `hsl(${95 + rnd() * 20},35%,${15 + rnd() * 8}%)`; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill();
     }
   });
 }
@@ -104,63 +106,47 @@ class GeoBuilder {
 }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-function broadleafCanopy() {
-  const b = new GeoBuilder();
-  const centre = V3(0, 6.4, 0);
-  for (let i = 0; i < 150; i++) {
-    let p;
-    do { p = V3((rnd() * 2 - 1) * 2.8, (rnd() * 2 - 1) * 2.3, (rnd() * 2 - 1) * 2.8); }
-    while ((p.x * p.x) / 7.84 + (p.y * p.y) / 5.29 + (p.z * p.z) / 7.84 > 1);
-    const c = p.clone().add(centre);
-    const out = p.clone().add(V3(0, 0.25, 0)).normalize();
-    const ng = out.clone().multiplyScalar(0.6).add(V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5)).normalize();
-    const u = new THREE.Vector3().crossVectors(ng, V3(0, 1, 0.001)).normalize();
-    const v = new THREE.Vector3().crossVectors(ng, u).normalize();
-    const nrm = out.clone().add(V3((rnd() - .5) * .3, (rnd() - .5) * .3, (rnd() - .5) * .3)).normalize();
-    const s = 0.95 + rnd() * 0.55;
-    b.card(c, u, v, s, s, nrm, 0.35 + 0.65 * (c.y / 9));
+/* Mediterranean (black / Calabrian) pine: tall bare trunk with a slight lean, a few upswept
+   limbs in the top half, and the foliage gathered in flattened tufted clumps at the limb ends. */
+function medPine(H) {
+  const lean = V3((rnd() - 0.5) * 1.1, 0, (rnd() - 0.5) * 1.1), ph = rnd() * 6;
+  const axis = (y) => { const t = y / H; return V3(lean.x * t * t + 0.18 * Math.sin(t * 4 + ph), y, lean.z * t * t + 0.18 * Math.cos(t * 3.4 + ph)); };
+  const trunk = new THREE.CylinderGeometry(0.07, 0.3, H, 10, 16, true); trunk.translate(0, H / 2, 0);
+  const tp = trunk.attributes.position;
+  for (let i = 0; i < tp.count; i++) { const y = tp.getY(i), a = axis(y); const flare = 1 + 0.5 * Math.exp(-y * 2.2); tp.setXYZ(i, tp.getX(i) * flare + a.x, y, tp.getZ(i) * flare + a.z); }
+  trunk.computeVertexNormals();
+  const parts = [trunk], b = new GeoBuilder(), clumps = [];
+  const nL = 6 + Math.floor(rnd() * 4);
+  for (let k = 0; k < nL; k++) {
+    const t = 0.52 + 0.42 * (k / (nL - 1)) + (rnd() - 0.5) * 0.04, y = t * H;
+    const ang = k * 2.4 + rnd() * 0.9, el = 0.35 + rnd() * 0.45;
+    const len = (1.6 + rnd() * 2.0) * (1.15 - 0.55 * (t - 0.52) / 0.42);
+    const base = axis(y), dir = V3(Math.cos(ang) * Math.cos(el), Math.sin(el), Math.sin(ang) * Math.cos(el));
+    const end = base.clone().addScaledVector(dir, len);
+    const g = new THREE.CylinderGeometry(0.03, 0.09 * (1.2 - t * 0.6), len, 6, 1, true);
+    g.translate(0, len / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), dir)); g.translate(base.x, base.y, base.z);
+    parts.push(g);
+    clumps.push([end.clone().add(V3(0, 0.25, 0)), 1.15 + rnd() * 0.6]);
+    if (len > 1.9) clumps.push([base.clone().addScaledVector(dir, len * 0.5).add(V3(0, 0.4, 0)), 0.9 + rnd() * 0.4]);
   }
-  return b.build();
-}
-function pineCanopy() {
-  const b = new GeoBuilder();
-  const tiers = 16;
-  for (let k = 0; k < tiers; k++) {
-    const t = k / (tiers - 1);
-    const y = 2.2 + t * 9.6;
-    const R = (1 - t) ** 0.85 * 2.7 + 0.35;
-    const n = Math.round(16 - t * 7);
-    for (let j = 0; j < n; j++) {
-      const ang = (j / n) * Math.PI * 2 + k * 0.7 + rnd() * 0.5;
-      const dir = V3(Math.cos(ang), 0, Math.sin(ang));
-      const len = R * (0.85 + rnd() * 0.3);
-      const droop = -0.38 - 0.1 * rnd();
-      const tip = dir.clone().multiplyScalar(len).add(V3(0, droop * len * 0.55, 0));
-      const c = tip.clone().multiplyScalar(0.5).add(V3(0, y, 0));
-      const along = tip.clone().normalize();            // card "up" in texture runs base -> tip
-      const side = new THREE.Vector3().crossVectors(along, V3(0, 1, 0)).normalize();
-      const nrm = dir.clone().multiplyScalar(0.8).add(V3(0, 0.55, 0)).normalize();
-      b.card(c, side, along, 0.95 + rnd() * 0.35 - t * 0.35, len * 0.58, nrm, 0.3 + 0.7 * t);
+  const top = axis(H); clumps.push([top.clone().add(V3(0, 0.2, 0)), 1.25 + rnd() * 0.35]);
+  for (const [c, r] of clumps) {
+    const n = Math.round(14 + r * 11);
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2, e = (rnd() * 1.6 - 0.45);
+      const dir = V3(Math.cos(a) * Math.cos(e), Math.sin(e) * 0.75, Math.sin(a) * Math.cos(e)).normalize();
+      const pc = c.clone().addScaledVector(dir, r * (0.2 + rnd() * 0.6));
+      pc.y = c.y + (pc.y - c.y) * 0.6;
+      const ng = dir.clone().add(V3((rnd() - .5) * .6, 0.2 + (rnd() - .5) * .4, (rnd() - .5) * .6)).normalize();
+      const u = new THREE.Vector3().crossVectors(ng, V3(0, 1, 0.001)).normalize(), v = new THREE.Vector3().crossVectors(ng, u).normalize();
+      const nrm = dir.clone().add(V3(0, 0.45, 0)).normalize();
+      const sz = r * (0.7 + rnd() * 0.35);
+      b.card(pc, u, v, sz, sz * 0.8, nrm, 0.35 + 0.65 * (pc.y / H));
     }
   }
-  // crown
-  b.card(V3(0, 12.1, 0), V3(1, 0, 0), V3(0, 1, 0), 0.5, 1.0, V3(0, 1, 0), 1.0);
-  b.card(V3(0, 12.1, 0), V3(0, 0, 1), V3(0, 1, 0), 0.5, 1.0, V3(0, 1, 0), 1.0);
-  return b.build();
+  return { trunk: mergeGeometries(parts), crown: b.build() };
 }
 function tubeGeo(rb, rt, h, seg = 9, ry = 6) { const g = new THREE.CylinderGeometry(rt, rb, h, seg, ry, true); g.translate(0, h / 2, 0); return g; }
-function broadleafTrunk() {
-  const parts = [tubeGeo(0.3, 0.14, 6.2)];
-  for (let i = 0; i < 5; i++) {
-    const g = tubeGeo(0.09, 0.03, 2.6, 6, 2);
-    const a = (i / 5) * Math.PI * 2 + rnd();
-    g.rotateZ(0.7 + rnd() * 0.3); g.rotateY(a); g.translate(0, 3.6 + rnd() * 1.8, 0);
-    parts.push(g);
-  }
-  return mergeGeometries(parts);
-}
-function pineTrunk() { return tubeGeo(0.26, 0.05, 12.6, 8, 8); }
-
 /* ------------------------------------------------------------------ materials */
 function patchSway(shader, amp) {
   shader.uniforms.uTime = U.uTime;
@@ -205,11 +191,11 @@ export function makeGroundMaterial() {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz; vWN=normalize(mat3(modelMatrix)*objectNormal);');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vWP;
+varying vec3 vWP; varying vec3 vWN;
 ${GLSL_NOISE}
 float roadXg(float z){ return 18.0*sin(z*0.011)+7.0*sin(z*0.029+1.3); }
 float roadDXg(float z){ return 18.0*0.011*cos(z*0.011)+7.0*0.029*cos(z*0.029+1.3); }`)
@@ -230,24 +216,34 @@ float roadDXg(float z){ return 18.0*0.011*cos(z*0.011)+7.0*0.029*cos(z*0.029+1.3
         float rutN=rut*(0.65+0.7*n1);
         float cgr=(1.0-smoothstep(0.05,0.7,ad))*smoothstep(0.32,0.58,n2);
         float pn=fbm(wp.xz*0.4+vec2(7.3,2.1));
-        float pud=smoothstep(0.54,0.6,pn+rut*0.07)*path*(0.2+0.8*rut);
-        float wet=clamp(path*smoothstep(0.45,0.72,pn)*0.55+pud,0.0,1.0);
-        vec3 dirt=mix(vec3(0.12,0.075,0.04),vec3(0.22,0.15,0.085),n1)*(0.7+0.6*n2);
-        dirt=mix(dirt,vec3(0.30,0.26,0.21),smoothstep(0.75,0.92,n3*0.7+n4*0.45)*0.5);
-        vec3 grass=mix(vec3(0.06,0.06,0.014),vec3(0.2,0.16,0.04),n1)*(0.7+0.6*n2);
-        vec3 litter=mix(vec3(0.14,0.055,0.018),vec3(0.26,0.14,0.04),n2)*(0.7+0.6*n3);
-        float litM=smoothstep(0.45,0.62,fbm3(wp.xz*0.3+9.0));
+        float pud=smoothstep(0.72,0.75,pn+rut*0.04)*path*(0.2+0.8*rut);
+        float wet=clamp(path*smoothstep(0.66,0.8,pn)*0.25+pud,0.0,1.0);
+        // pale limestone gravel: fines, pebbles and darker grit, compacted in the wheel tracks
+        vec3 dirt=mix(vec3(0.30,0.27,0.22),vec3(0.42,0.38,0.31),n1)*(0.82+0.36*n2);
+        float peb=smoothstep(0.68,0.86,n3*0.55+n4*0.6);
+        dirt=mix(dirt,vec3(0.55,0.52,0.46),peb*0.7);
+        dirt=mix(dirt,vec3(0.16,0.14,0.11),smoothstep(0.78,0.95,(1.0-n4)*0.7+n3*0.4)*0.6);
+        dirt*=mix(1.0,0.86,rutN*0.8);
+        // off-road: pine-needle litter, dry grass, and bare reddish soil + rock on steep cut banks
+        float steep=smoothstep(0.06,0.22,1.0-vWN.y);
+        vec3 grass=mix(vec3(0.085,0.08,0.035),vec3(0.19,0.16,0.075),n1)*(0.75+0.5*n2);
+        vec3 litter=mix(vec3(0.1,0.06,0.03),vec3(0.2,0.12,0.055),n2)*(0.75+0.5*n3);
+        vec3 soil=mix(vec3(0.24,0.135,0.07),vec3(0.36,0.22,0.12),n1)*(0.8+0.4*n2);
+        soil=mix(soil,vec3(0.45,0.42,0.37),smoothstep(0.62,0.8,n3*0.6+n1*0.5)*0.75);
+        soil=mix(soil,vec3(0.1,0.07,0.05),smoothstep(0.8,0.95,n4)*0.5);
+        float litM=smoothstep(0.4,0.62,fbm3(wp.xz*0.3+9.0));
         vec3 forest=mix(grass,litter,litM);
-        forest=mix(forest,vec3(0.055,0.085,0.03),smoothstep(0.58,0.72,n1)*0.55);
+        forest=mix(forest,vec3(0.05,0.07,0.03),smoothstep(0.58,0.72,n1)*0.5);
+        forest=mix(forest,soil,max(steep,smoothstep(0.6,0.72,fbm3(wp.xz*0.12-3.0))*0.3));
         vec3 alb=mix(forest,dirt,path);
-        alb=mix(alb,grass*0.9,cgr*path);
-        alb*=mix(1.0,0.5,wet);
-        alb=mix(alb,vec3(0.03,0.022,0.016),pud);
+        alb=mix(alb,grass*0.85,cgr*path*0.8);
+        alb*=mix(1.0,0.55,wet);
+        alb=mix(alb,vec3(0.03,0.025,0.02),pud);
         diffuseColor.rgb=alb;
         float gRough=mix(0.93,0.82,path*0.0);
         gRough=mix(gRough,0.55,wet*0.75);
         gRough=mix(gRough,0.07,pud);
-        float Hh=-0.085*rutN*path+0.05*(n2-0.5)+0.016*(n3-0.5);
+        float Hh=-0.06*rutN*path+0.05*(n2-0.5)+0.016*(n3-0.5)+0.03*peb*path;
         Hh=mix(Hh,-0.07,pud);
       `)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;')
@@ -275,7 +271,7 @@ export class World {
     this.terrain = new Terrain(makeGroundMaterial());
     scene.add(this.terrain.mesh);
 
-    const leafT = leafTexture(), pineT = pineTexture(), grassT = grassTexture(), barkT = barkTexture();
+    const leafT = leafTexture(), tuftT = tuftTexture(), grassT = grassTexture(), barkT = barkTexture();
     this.trees = [];
     this.maxTrees = 700;
 
@@ -287,14 +283,14 @@ export class World {
       im.setColorAt(0, new THREE.Color(1, 1, 1));
       scene.add(im); return im;
     };
-    const barkMat = new THREE.MeshStandardMaterial({ map: barkT, roughness: 0.92, color: 0xcfc6bb });
-    barkT.repeat.set(1, 3);
-    this.bTrunk = mk(broadleafTrunk(), barkMat, this.maxTrees);
-    this.bCanopy = mk(broadleafCanopy(), foliageMaterial(leafT, { amp: 0.34, trans: 1.15 }), this.maxTrees);
-    this.bCanopy.customDepthMaterial = depthFor(leafT, 0.34);
-    this.pTrunk = mk(pineTrunk(), barkMat, this.maxTrees);
-    this.pCanopy = mk(pineCanopy(), foliageMaterial(pineT, { amp: 0.22, trans: 0.7, rough: 0.7 }), this.maxTrees);
-    this.pCanopy.customDepthMaterial = depthFor(pineT, 0.22);
+    const barkMat = new THREE.MeshStandardMaterial({ map: barkT, roughness: 0.92, color: 0xd8c8b8 });
+    barkT.repeat.set(1, 4);
+    const crownMat = foliageMaterial(tuftT, { amp: 0.2, trans: 0.5, rough: 0.72 }), crownDepth = depthFor(tuftT, 0.2);
+    const A = medPine(14.5), B = medPine(12.5);
+    this.bTrunk = mk(B.trunk, barkMat, this.maxTrees);
+    this.bCanopy = mk(B.crown, crownMat, this.maxTrees); this.bCanopy.customDepthMaterial = crownDepth;
+    this.pTrunk = mk(A.trunk, barkMat, this.maxTrees);
+    this.pCanopy = mk(A.crown, crownMat, this.maxTrees); this.pCanopy.customDepthMaterial = crownDepth;
 
     // grass tufts
     const gb = new GeoBuilder();
@@ -370,7 +366,7 @@ export class World {
 
   rebuildTrees(px, pz) {
     this.lastTree = { x: px, z: pz };
-    const cell = 12, R = 230, i0 = Math.floor((px - R) / cell), i1 = Math.floor((px + R) / cell);
+    const cell = 9.5, R = 230, i0 = Math.floor((px - R) / cell), i1 = Math.floor((px + R) / cell);
     const j0 = Math.floor((pz - R) / cell), j1 = Math.floor((pz + R) / cell);
     let nb = 0, np = 0; this.trees.length = 0;
     const m = this._m, q = this._q, e = this._e, col = this._c;
@@ -378,12 +374,12 @@ export class World {
       const x = (i + 0.1 + 0.8 * hash2(i, j + 101)) * cell, z = (j + 0.1 + 0.8 * hash2(i + 77, j)) * cell;
       if ((x - px) ** 2 + (z - pz) ** 2 > R * R) continue;
       const d = roadDist(x, z);
-      if (d < 5.6) continue;
-      const patch = 0.35 + 1.4 * fbm(x * 0.011 + 40, z * 0.011 - 20, 3);
-      const p = (0.07 + 0.5 * Math.min(1, (d - 5.6) / 38)) * patch;
+      if (d < 6.2) continue;
+      const patch = 0.45 + 1.2 * fbm(x * 0.011 + 40, z * 0.011 - 20, 3);
+      const p = (0.12 + 0.45 * Math.min(1, (d - 6.2) / 30)) * patch;
       if (hash2(i * 3 + 1, j * 5 + 2) > p) continue;
-      const kind = hash2(i - 9, j + 31) < 0.46 ? 0 : 1;
-      const sc = 0.72 + 0.8 * hash2(i + 5, j - 7);
+      const kind = hash2(i - 9, j + 31) < 0.5 ? 0 : 1;
+      const sc = 0.7 + 0.6 * hash2(i + 5, j - 7);
       const y = groundHeight(x, z) - 0.08;
       e.set(0, hash2(i, j) * 6.283, (hash2(i + 2, j + 9) - 0.5) * 0.05);
       q.setFromEuler(e);
@@ -392,12 +388,12 @@ export class World {
       this.trees.push({ x, z, r: 0.28 * sc });
       if (kind === 0 && nb < this.maxTrees) {
         this.bTrunk.setMatrixAt(nb, m); this.bCanopy.setMatrixAt(nb, m);
-        const birch = hash2(i + 41, j - 13) > 0.62; col.setRGB(birch ? 2.4 : 1, birch ? 2.3 : 1, birch ? 2.2 : 1); this.bTrunk.setColorAt(nb, col);
-        col.setHSL(0.27 - h * h * 0.2, 0.55 + 0.2 * h, 0.2 + 0.1 * (1 - h)); col.multiplyScalar(1.6);
+        col.setRGB(1, 1, 1); this.bTrunk.setColorAt(nb, col);
+        col.setHSL(0.24 + h * 0.04, 0.3 + 0.12 * h, 0.22 + 0.06 * h); col.multiplyScalar(1.25);
         this.bCanopy.setColorAt(nb, col); nb++;
       } else if (kind === 1 && np < this.maxTrees) {
         this.pTrunk.setMatrixAt(np, m); this.pCanopy.setMatrixAt(np, m);
-        col.setHSL(0.32 + h * 0.05, 0.45, 0.17 + 0.07 * h); col.multiplyScalar(1.25);
+        col.setHSL(0.25 + h * 0.05, 0.32 + 0.12 * h, 0.2 + 0.07 * h); col.multiplyScalar(1.25);
         this.pCanopy.setColorAt(np, col); np++;
       }
     }
@@ -415,19 +411,26 @@ export class World {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const x = (i + hash2(i + 3, j + 17)) * cell, z = (j + hash2(i - 5, j + 2)) * cell;
       if ((x - px) ** 2 + (z - pz) ** 2 > R * R) continue;
-      const d = roadDist(x, z);
+      const d = roadDist(x, z), ls = roadSide(x, z);
       const h = hash2(i * 13 + 5, j * 7 + 1);
-      e.set(0, hash2(i, j + 90) * 6.283, 0); q.setFromEuler(e);
-      if (d > 4.3 && h < 0.2 + 0.1 * Math.min(1, (d - 4) / 30) && nb < this.maxBush) {
+      const bank = ls < -4.6 && ls > -30;
+      e.set(hash2(i + 1, j) * 0.6, hash2(i, j + 90) * 6.283, hash2(i, j + 1) * 0.5); q.setFromEuler(e);
+      if (bank && h > 0.55 && nr < this.maxRock) {
+        // limestone outcrops poking out of the cut bank
+        const s = 0.3 + 1.5 * hash2(i + 21, j - 9) ** 2;
+        m.compose(V3(x, groundHeight(x, z) - 0.1 * s, z), q, V3(s * (0.8 + 0.7 * hash2(i, j + 6)), s * 0.9, s * (0.8 + 0.5 * hash2(i + 6, j))));
+        this.rocks.setMatrixAt(nr, m);
+        const g = 0.42 + 0.2 * hash2(i + 3, j + 3); col.setRGB(g * 1.04, g, g * 0.92); this.rocks.setColorAt(nr, col); nr++;
+      } else if (d > 4.6 && h < 0.26 + 0.12 * Math.min(1, (d - 4) / 30) && nb < this.maxBush) {
         const s = 0.7 + 1.0 * hash2(i + 8, j + 8);
         m.compose(V3(x, groundHeight(x, z) - 0.05, z), q, V3(s, s * 0.9, s));
         this.bush.setMatrixAt(nb, m);
-        col.setHSL(0.24 - 0.17 * hash2(i, j + 44) ** 2, 0.55, 0.3 + 0.1 * hash2(i + 2, j)); col.multiplyScalar(1.5); this.bush.setColorAt(nb, col); nb++;
+        col.setHSL(0.26 - 0.05 * hash2(i, j + 44) ** 2, 0.42, 0.2 + 0.08 * hash2(i + 2, j)); col.multiplyScalar(1.3); this.bush.setColorAt(nb, col); nb++;
       } else if (d > 3.8 && h > 0.86 && nr < this.maxRock) {
         const s = 0.35 + 1.1 * hash2(i + 21, j - 9) ** 2;
         m.compose(V3(x, groundHeight(x, z) + 0.05 * s, z), q, V3(s * (0.8 + 0.6 * hash2(i, j + 6)), s, s * (0.8 + 0.5 * hash2(i + 6, j))));
         this.rocks.setMatrixAt(nr, m);
-        const g = 0.22 + 0.2 * hash2(i + 3, j + 3); col.setRGB(g * 1.05, g * 0.95, g * 0.85); this.rocks.setColorAt(nr, col); nr++;
+        const g = 0.36 + 0.22 * hash2(i + 3, j + 3); col.setRGB(g * 1.04, g, g * 0.92); this.rocks.setColorAt(nr, col); nr++;
       }
     }
     this.bush.count = nb; this.rocks.count = nr;
@@ -443,14 +446,14 @@ export class World {
       const x = (i + hash2(i, j + 5)) * cell, z = (j + hash2(i + 9, j)) * cell;
       if ((x - px) ** 2 + (z - pz) ** 2 > R * R) continue;
       const d = roadDist(x, z);
-      const wid = d < 2.6 ? 0.1 : d < 4.2 ? 0.55 : 0.8;   // sparse in the wheel ruts, lush on the verge
+      const wid = d < 2.6 ? 0.06 : d < 4.2 ? 0.4 : 0.55;   // sparse in the wheel ruts, lush on the verge
       if (hash2(i * 7, j * 3) > wid) continue;
       if (d < 3.0 && Math.abs(d - 0.0) > 0.7 && d > 0.9 && d < 1.7) continue; // keep the ruts clean
       const s = 0.8 + 1.1 * hash2(i, j - 3);
       e.set(0, hash2(i + 3, j) * 6.283, 0); q.setFromEuler(e);
       m.compose(V3(x, groundHeight(x, z) - 0.02, z), q, V3(s, s * (0.8 + 0.6 * hash2(i, j + 8)), s));
       this.grass.setMatrixAt(n, m);
-      col.setHSL(0.13 + 0.07 * hash2(i, j + 2), 0.6, 0.22 + 0.12 * hash2(i + 1, j + 1)); this.grass.setColorAt(n, col);
+      col.setHSL(0.11 + 0.06 * hash2(i, j + 2), 0.5, 0.26 + 0.14 * hash2(i + 1, j + 1)); this.grass.setColorAt(n, col);
       n++;
     }
     this.grass.count = n; this.grass.instanceMatrix.needsUpdate = true; this.grass.instanceColor.needsUpdate = true;
