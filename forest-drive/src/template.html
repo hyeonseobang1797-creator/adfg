@@ -42,15 +42,31 @@
   <a id="dl" href="#">&darr; Download game (.html)</a>
 </div>
 <script>
-// save this page as one self-contained file that runs offline by double-clicking
-document.getElementById('dl').addEventListener('click', function (e) {
-  e.preventDefault(); e.stopPropagation();
-  var html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-  var url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-  var a = document.createElement('a'); a.href = url; a.download = 'forest-drive.html';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-});
+// Save this page as one self-contained file that runs offline by double-clicking.
+// Inside the Claude artifact viewer the save goes through its downloads capability;
+// anywhere else (opened from disk, plain hosting) a normal browser download is used.
+(function () {
+  var link = document.getElementById('dl'), ns;
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('downloads').then(function (d) { ns = d; }, function () { ns = null; });
+  }
+  function note(t) { link.textContent = t; setTimeout(function () { link.innerHTML = '&darr; Download game (.html)'; }, 3500); }
+  link.addEventListener('click', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    var html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    if (ns) {
+      ns.save({ filename: 'forest-drive.html', data: html }).then(function () { note('Saved'); }, function (err) {
+        var c = err && err.code;
+        note(c === 'declined' ? 'Download cancelled' : c === 'rate_limited' ? 'Busy - try again in a moment' : c === 'host_unavailable' ? 'Open in a browser on a computer to download' : 'Download not available here');
+      });
+      return;
+    }
+    var url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    var a = document.createElement('a'); a.href = url; a.download = 'forest-drive.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  });
+})();
 </script>
 <div id="hud"><span><b id="spd">0</b> km/h</span><span>C cinema bars</span><span>M mute</span><span>R reset</span><span>H hide</span></div>
 <!--SCRIPT-->
