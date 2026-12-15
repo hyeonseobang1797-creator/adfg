@@ -124,12 +124,12 @@ function broadleafCanopy() {
 }
 function pineCanopy() {
   const b = new GeoBuilder();
-  const tiers = 11;
+  const tiers = 16;
   for (let k = 0; k < tiers; k++) {
     const t = k / (tiers - 1);
-    const y = 2.6 + t * 9.2;
+    const y = 2.2 + t * 9.6;
     const R = (1 - t) ** 0.85 * 2.7 + 0.35;
-    const n = Math.round(15 - t * 6);
+    const n = Math.round(16 - t * 7);
     for (let j = 0; j < n; j++) {
       const ang = (j / n) * Math.PI * 2 + k * 0.7 + rnd() * 0.5;
       const dir = V3(Math.cos(ang), 0, Math.sin(ang));
@@ -140,7 +140,7 @@ function pineCanopy() {
       const along = tip.clone().normalize();            // card "up" in texture runs base -> tip
       const side = new THREE.Vector3().crossVectors(along, V3(0, 1, 0)).normalize();
       const nrm = dir.clone().multiplyScalar(0.8).add(V3(0, 0.55, 0)).normalize();
-      b.card(c, side, along, 1.25 + rnd() * 0.4 - t * 0.4, len * 0.55, nrm, 0.3 + 0.7 * t);
+      b.card(c, side, along, 0.95 + rnd() * 0.35 - t * 0.35, len * 0.58, nrm, 0.3 + 0.7 * t);
     }
   }
   // crown

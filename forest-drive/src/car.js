@@ -155,7 +155,7 @@ export function buildCar() {
     const ac = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.004, 0.018), trim); ac.position.copy(sp.position); ac.position.z += 0.001; ac.rotation.z = a; wheelSpin.add(ac);
   }
   const col = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.3, 18), plastic);
-  col.rotation.x = Math.PI / 2; col.position.z = -0.17; col.castShadow = true; wheelPivot.add(col);
+  col.visible = false;
   group.add(wheelPivot);
 
   // --- A-pillars, roof, doors, mirrors

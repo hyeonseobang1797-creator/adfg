@@ -112,7 +112,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 /* ------------------------------------------------------------ config */
-const cfg = { letterbox: false, exposure: 0.42, fogDensity: 0.0034, fogGain: 1.0, rays: 0.55, streak: 0.4, bloom: 0.55, grain: 0.045, ca: 0.0028, aperture: 3.2 };
+const cfg = { letterbox: false, exposure: 0.42, fogDensity: 0.0034, fogGain: 1.0, rays: 0.55, streak: 0.45, bloom: 0.8, grain: 0.045, ca: 0.0028, aperture: 3.2 };
 let scale = QUALITY === 'low' ? 0.6 : 1.0;
 const baseRatio = () => Math.min(window.devicePixelRatio || 1, 1.5);
 function resize() {
