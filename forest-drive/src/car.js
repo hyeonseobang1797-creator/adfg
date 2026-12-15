@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildCockpit } from './cockpit.js';
 
-export const EYE = new THREE.Vector3(-0.36, 1.26, 0.25);
+export const EYE = new THREE.Vector3(-0.36, 1.27, 0.3);
 
 function canvasTex(w, h, draw, { srgb = false, repeat = true } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;

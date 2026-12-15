@@ -25,7 +25,7 @@ renderer.toneMapping = THREE.NoToneMapping;       // tone mapping (ACES) is done
 renderer.autoClear = false;
 renderer.setClearColor(0x000000, 1);
 
-const FOV = 62;
+const FOV = 75;
 const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.05, 3000);
 const scene = new THREE.Scene();
 const post = new Post(renderer);

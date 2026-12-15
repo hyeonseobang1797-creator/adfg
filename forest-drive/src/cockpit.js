@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { EYE } from './car.js';
+import { makeHandMesh } from './hand.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const sstep = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
@@ -62,41 +63,6 @@ function ball(p, r, mat, sx = 1, sy = 1, sz = 1) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 12), mat);
   m.position.copy(p); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; return m;
 }
-// One hand gripping the rim. Local frame: x = radial outward, y = rim tangent, z = toward the driver. Rim tube centre at origin.
-function makeHand(skin, nail, ts, rt) {
-  const h = new THREE.Group();
-  // back of the hand, resting on the driver side of the rim
-  h.add(ball(V(-0.026, 0, rt + 0.013), 0.049, skin, 1.0, 0.95, 0.27));
-  h.add(ball(V(0.004, 0, rt + 0.012), 0.041, skin, 0.85, 1.0, 0.26));
-  // four fingers wrapping around the rim
-  const fingers = [[-0.031, 0.0078, 0.8], [-0.0105, 0.0088, 1.0], [0.0105, 0.0087, 0.96], [0.0305, 0.0076, 0.78]];
-  for (const [fy, rf, L] of fingers) {
-    const R2 = rt + rf + 0.0016, y = fy * ts;
-    const at = (deg, rr = R2) => { const p = (deg * Math.PI) / 180; return V(Math.sin(p) * rr, y, Math.cos(p) * rr); };
-    const pts = [V(0.016, y, rt + 0.014), at(62 + (1 - L) * 10, R2 + 0.002), at(118), at(164 + L * 12), at(196 + L * 14, R2 - 0.002)];
-    for (let k = 0; k < pts.length - 1; k++) {
-      const rA = rf * (1 - k * 0.06), rB = rf * (1 - (k + 1) * 0.06);
-      h.add(capsule(pts[k], pts[k + 1], rA, skin, rB));
-      h.add(ball(pts[k + 1], rB, skin));
-    }
-    h.add(ball(pts[0], rf * 1.02, skin, 1, 1, 0.8));            // knuckle
-    const tip = pts[pts.length - 1];
-    const nm = ball(tip.clone().multiplyScalar(1.02), rf * 0.62, nail, 1, 1.2, 0.5); h.add(nm);
-  }
-  // thumb laid along the inside of the rim
-  // thumb follows the rim's curvature on its inner, driver-facing side
-  const R = 0.185, tp = [0.024, 0.048, 0.068, 0.086].map((yy, k) => V(-0.03 + k * 0.004 - (yy * yy) / (2 * R), ts * yy, rt * (1.25 - k * 0.2)));
-  const tr = [0.0125, 0.0112, 0.0102, 0.009];
-  for (let k = 0; k < 3; k++) { h.add(capsule(tp[k], tp[k + 1], tr[k], skin, tr[k + 1])); h.add(ball(tp[k + 1], tr[k + 1], skin)); }
-  h.add(ball(tp[3].clone().add(V(0, 0, 0.004)), 0.0062, nail, 1, 1.3, 0.5));
-  h.add(ball(V(-0.042, ts * 0.014, rt + 0.011), 0.02, skin, 1.0, 1.3, 0.62)); // thenar pad
-  // wrist
-  const wrist = new THREE.Object3D(); wrist.position.set(-0.088, -ts * 0.006, rt + 0.034); h.add(wrist);
-  h.add(capsule(V(-0.03, 0, rt + 0.018), wrist.position, 0.03, skin, 0.025));
-  h.add(ball(wrist.position, 0.025, skin, 1.1, 1, 0.85));
-  return { group: h, wrist };
-}
-
 /* ------------------------------------------------------------------ displays */
 function makeCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -112,7 +78,8 @@ export function buildCockpit(group, { leather, plastic, trim, bump }) {
   const satin = new THREE.MeshStandardMaterial({ color: 0x9da2a8, metalness: 1, roughness: 0.38, envMapIntensity: 1.4 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.9 });
   const wheelLeather = new THREE.MeshPhysicalMaterial({ color: 0x26272a, roughness: 0.48, bumpMap: bump, bumpScale: 0.9, sheen: 0.4, sheenRoughness: 0.6, sheenColor: 0x555560, envMapIntensity: 1.3 });
-  const skin = new THREE.MeshPhysicalMaterial({ color: 0xa88473, roughness: 0.55, sheen: 0.3, sheenRoughness: 0.5, sheenColor: 0xd08070, clearcoat: 0.06, clearcoatRoughness: 0.6, emissive: 0x1a0805, emissiveIntensity: 0.25, envMapIntensity: 1.1 });
+  const handSkin = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.52, sheen: 0.35, sheenRoughness: 0.45, sheenColor: 0xd88070, clearcoat: 0.08, clearcoatRoughness: 0.55, emissive: 0x1c0806, emissiveIntensity: 0.25, envMapIntensity: 1.1 });
+  const skin = new THREE.MeshPhysicalMaterial({ color: 0xb08672, roughness: 0.55, sheen: 0.3, sheenRoughness: 0.5, sheenColor: 0xd08070, clearcoat: 0.06, clearcoatRoughness: 0.6, emissive: 0x1a0805, emissiveIntensity: 0.25, envMapIntensity: 1.1 });
   const nail = new THREE.MeshPhysicalMaterial({ color: 0xe9b8a4, roughness: 0.25, clearcoat: 0.6 });
 
   /* dash */
@@ -143,6 +110,21 @@ export function buildCockpit(group, { leather, plastic, trim, bump }) {
   scrMesh.position.z = 0.0085; scrG.add(scrMesh);
   const g2 = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.1744), glassMat); g2.position.z = 0.009; scrG.add(g2);
   const stalk = rbox(0.12, 0.09, 0.06, 0.02, piano); stalk.position.set(0, -0.08, -0.04); scrG.add(stalk);
+
+  /* lower cabin: knee panel, footwell, floor carpet, centre console with gear selector */
+  const carpet = new THREE.MeshStandardMaterial({ color: 0x1c1c1f, roughness: 0.95, bumpMap: bump, bumpScale: 2.0 });
+  const knee = rbox(1.76, 0.34, 0.08, 0.03, soft, 4); knee.position.set(0, 0.42, -0.5); knee.rotation.x = 0.28; group.add(knee);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.9), carpet); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.26, 0.2); floor.receiveShadow = true; group.add(floor);
+  const fw = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), carpet); fw.position.set(0, 0.36, -0.62); fw.rotation.x = -0.55; fw.receiveShadow = true; group.add(fw);
+  const cons = rbox(0.3, 0.44, 1.05, 0.06, soft, 5); cons.position.set(0.11, 0.46, 0.02); group.add(cons);
+  const consLow = rbox(0.34, 0.3, 0.3, 0.05, soft, 5); consLow.position.set(0.12, 0.6, -0.44); group.add(consLow);
+  const consTop = rbox(0.26, 0.03, 0.62, 0.012, piano, 3); consTop.position.set(0.11, 0.685, 0.02); group.add(consTop);
+  const lid = rbox(0.28, 0.08, 0.36, 0.035, leather, 5); lid.position.set(0.11, 0.7, 0.42); group.add(lid);
+  // toggle-style gear selector
+  const sel = rbox(0.055, 0.05, 0.09, 0.02, piano, 4); sel.position.set(0.11, 0.715, -0.08); sel.rotation.x = -0.25; group.add(sel);
+  const selC = rbox(0.06, 0.012, 0.012, 0.005, chrome, 2); selC.position.set(0.11, 0.735, -0.04); group.add(selC);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.02, 24, 1, true), piano); cup.position.set(0.07, 0.695, 0.12); group.add(cup);
+  const cup2 = cup.clone(); cup2.position.x = 0.155; group.add(cup2);
 
   /* centre stack: piano-black fascia with chrome vents and toggle keys */
   const stack = rbox(0.4, 0.25, 0.18, 0.035, piano); stack.position.set(0.135, 0.795, -0.5); group.add(stack);
@@ -200,12 +182,15 @@ export function buildCockpit(group, { leather, plastic, trim, bump }) {
   for (const [ang, ts] of [[Math.PI * 0.84, -1], [Math.PI * 0.16, 1]]) {
     const p = gripAt(ang);
     const rd = V(p.x, p.y, 0).normalize(), N = V(0, 0, 1), T = new THREE.Vector3().crossVectors(N, rd);
-    const hnd = makeHand(skin, nail, ts, RT);
+    const elbow = V(-0.36 + (ts < 0 ? -0.31 : 0.3), 0.76, 0.2);
+    const handM = new THREE.Matrix4().makeBasis(rd, T, N).setPosition(p);
+    wheelPivot.updateMatrix();
+    const elbowLocal = elbow.clone().applyMatrix4(wheelPivot.matrix.clone().multiply(handM).invert());
+    const hnd = makeHandMesh(handSkin, nail, ts, RT, 0.185, elbowLocal);
     hnd.group.matrixAutoUpdate = false;
-    hnd.group.matrix.makeBasis(rd, T, N).setPosition(p);
+    hnd.group.matrix.copy(handM);
     hands.add(hnd.group);
-    const elbow = V(-0.36 + (ts < 0 ? -0.33 : 0.33), 0.7, 0.16);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.04, 1, 20, 1, true), skin); arm.castShadow = arm.receiveShadow = true; group.add(arm);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0265, 0.05, 1, 28, 1, true), skin); arm.castShadow = arm.receiveShadow = true; group.add(arm);
     const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 1, 20, 1, false), new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.9, bumpMap: bump, bumpScale: 1.2 })); sleeve.castShadow = true; group.add(sleeve);
     let band = null;
     if (ts < 0) { band = new THREE.Mesh(new THREE.TorusGeometry(0.0285, 0.0055, 8, 28), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, metalness: 0.6, roughness: 0.35 })); group.add(band); }
