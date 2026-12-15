@@ -81,7 +81,7 @@ scene.add(dustOut);
 const veh = new Vehicle();
 veh.reset(0);
 world.terrain.update(veh.x, veh.z, true);
-world.rebuildTrees(veh.x, veh.z); world.rebuildGrass(veh.x, veh.z);
+world.rebuildTrees(veh.x, veh.z); world.rebuildGrass(veh.x, veh.z); world.rebuildProps(veh.x, veh.z);
 veh.trees = world.trees;
 const audio = new Audio();
 
@@ -230,7 +230,7 @@ function renderFrame(dt) {
     time: clock.t, exposure: cfg.exposure * expo, fade: started ? clock.fade * clock.fade * (3 - 2 * clock.fade) : 1,
     letterbox: cfg.letterbox, sunDir, sunUv, sunVis, sunCol, groundY: veh.y, focus,
     fogDensity: cfg.fogDensity, fogGain: cfg.fogGain, rays: cfg.rays, streak: cfg.streak, bloom: cfg.bloom,
-    grain: cfg.grain, ca: cfg.ca, aperture: cfg.aperture, flareThresh: 60,
+    grain: cfg.grain, ca: cfg.ca, aperture: cfg.aperture, flareThresh: 60, motion: Math.min(Math.abs(veh.u) / 38, 1) * 0.03,
   });
 }
 

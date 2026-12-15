@@ -37,7 +37,7 @@ export class Post {
       tSrc: T(), tDepth: T(), tBloom: T(), tS1: T(), tS2: T(), tS3: T(), tS4: T(), tDirt: { value: dirtTexture() },
       uRes: { value: new THREE.Vector2() }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uSunCol: { value: new THREE.Vector3(1, 0.6, 0.3) },
       uTime: { value: 0 }, uAspect: { value: 1.78 }, uExposure: { value: 1 }, uFade: { value: 0 }, uLetter: { value: 0 }, uGrain: { value: 0.05 },
-      uCA: { value: 0.0035 }, uSunVis: { value: 0 }, uRays: { value: 1 }, uStreak: { value: 1 }, uBloomK: { value: 1 }, uHeadlight: { value: 0 },
+      uCA: { value: 0.0035 }, uSunVis: { value: 0 }, uRays: { value: 1 }, uStreak: { value: 1 }, uBloomK: { value: 1 }, uHeadlight: { value: 0 }, uMotion: { value: 0 },
     });
     this.w = 0; this.h = 0;
   }
@@ -99,7 +99,7 @@ export class Post {
     c.tS1.value = this.s1.texture; c.tS2.value = this.s2.texture; c.tS3.value = this.s3.texture; c.tS4.value = this.s4.texture;
     c.uTime.value = P.time % 100; c.uExposure.value = P.exposure; c.uFade.value = P.fade; c.uLetter.value = P.letterbox ? 1 : 0;
     c.uSun.value.set(P.sunUv.x, P.sunUv.y); c.uSunVis.value = P.sunVis; c.uSunCol.value.copy(P.sunCol);
-    c.uGrain.value = P.grain; c.uCA.value = P.ca * (this.h / 1080 > 0 ? 1 : 1); c.uRays.value = P.rays; c.uStreak.value = P.streak; c.uBloomK.value = P.bloom;
+    c.uGrain.value = P.grain; c.uCA.value = P.ca * (this.h / 1080 > 0 ? 1 : 1); c.uRays.value = P.rays; c.uStreak.value = P.streak; c.uBloomK.value = P.bloom; c.uMotion.value = P.motion;
     this.pass(this.mComp, null);
   }
 }

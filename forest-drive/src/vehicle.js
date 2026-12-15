@@ -190,14 +190,6 @@ export class Audio {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const ctx = this.ctx = new AC();
     const master = this.master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
-    // engine
-    const eng = ctx.createGain(); eng.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; lp.Q.value = 2.5;
-    eng.connect(lp); lp.connect(master);
-    this.o = [ctx.createOscillator(), ctx.createOscillator(), ctx.createOscillator()];
-    this.o[0].type = 'sawtooth'; this.o[1].type = 'sawtooth'; this.o[2].type = 'square';
-    const gains = [0.5, 0.3, 0.25];
-    this.o.forEach((o, i) => { const g = ctx.createGain(); g.gain.value = gains[i]; o.connect(g); g.connect(eng); o.start(); });
-    this.eng = eng; this.lp = lp;
     // noise sources
     const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
     let last = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = w * 0.5 + last * 3.5; }
@@ -215,12 +207,6 @@ export class Audio {
   update(v, t) {
     const ctx = this.ctx; if (!ctx) return;
     const now = ctx.currentTime, sp = Math.abs(v.u);
-    const f = v.rpm / 60 * 2;
-    this.o[0].frequency.setTargetAtTime(f * 2, now, 0.03);
-    this.o[1].frequency.setTargetAtTime(f * 4.02, now, 0.03);
-    this.o[2].frequency.setTargetAtTime(f, now, 0.03);
-    this.lp.frequency.setTargetAtTime(380 + v.throttle * 1500 + v.rpm * 0.22, now, 0.05);
-    this.eng.gain.setTargetAtTime(0.1 + v.throttle * 0.1 + (v.rpm - 900) / 7000 * 0.05, now, 0.05);
     const gravel = 0.45 + 0.9 * v.offroad;
     this.road.g.gain.setTargetAtTime(Math.min(0.2, sp / 40 * 0.17 * gravel), now, 0.1);
     this.road.fl.frequency.setTargetAtTime(500 + sp * 18, now, 0.1);

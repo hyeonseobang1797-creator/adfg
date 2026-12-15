@@ -212,7 +212,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D tSrc, tDepth, tBloom, tS1, tS2, tS3, tS4, tDirt;
 uniform vec2 uRes, uSun; uniform vec3 uSunCol;
-uniform float uTime, uAspect, uExposure, uFade, uLetter, uGrain, uCA, uSunVis, uRays, uStreak, uBloomK, uHeadlight;
+uniform float uTime, uAspect, uExposure, uFade, uLetter, uGrain, uCA, uSunVis, uRays, uStreak, uBloomK, uHeadlight, uMotion;
 const mat3 ACESIn=mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,0.90834,0.13383),vec3(0.04823,0.01566,0.83777));
 const mat3 ACESOut=mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602));
 vec3 fit(vec3 v){ vec3 a=v*(v+0.0245786)-0.000090537; vec3 b=v*(0.983729*v+0.4329510)+0.238081; return a/b; }
@@ -224,6 +224,14 @@ void main(){
   vec2 off=c*uCA*(0.25+r2*2.2);
   vec3 col;
   col.r=texture2D(tSrc,uv+off).r; col.g=texture2D(tSrc,uv).g; col.b=texture2D(tSrc,uv-off).b;
+  if(uMotion>0.0005){                                   // speed-based radial motion blur (keeps the cabin crisp)
+    float dd=texture2D(tDepth,uv).r;
+    float far=smoothstep(0.985,0.998,dd);
+    vec2 dir=-c*uMotion*(0.4+r2*3.0)*far;
+    vec3 acc=col; float jt=hash(uv*uRes+uTime);
+    for(int i=1;i<=6;i++){ acc+=texture2D(tSrc,uv+dir*((float(i)-0.5+jt)/6.0)).rgb; }
+    col=acc/7.0;
+  }
 
   // dirty-windscreen mask: smudges scatter the bright light
   float dirt=texture2D(tDirt,uv*vec2(uAspect,1.0)*0.55).r;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLSL_NOISE, SKY_VERT, SKY_FRAG } from './shaders.js';
-import { Terrain, groundHeight, roadDist, hash2, fbm } from './terrain.js';
+import { Terrain, groundHeight, roadDist, hash2, fbm, vnoise } from './terrain.js';
 
 export const U = {
   uTime: { value: 0 },
@@ -312,6 +312,33 @@ export class World {
     this.grass = mk(gg, gm, this.maxGrass, false);
     this.grass.customDepthMaterial = depthFor(grassT, 0.32);
 
+    // undergrowth bushes
+    const bb = new GeoBuilder();
+    for (let i = 0; i < 52; i++) {
+      let p; do { p = V3(rnd() * 2 - 1, (rnd() * 2 - 1) * 0.7, rnd() * 2 - 1); } while (p.lengthSq() > 1);
+      const c = V3(p.x * 0.95, p.y * 0.6 + 0.62, p.z * 0.95);
+      const out = p.clone().normalize().add(V3(0, 0.35, 0)).normalize();
+      const ng = out.clone().add(V3(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(0.8)).normalize();
+      const u = new THREE.Vector3().crossVectors(ng, V3(0, 1, 0.001)).normalize(), v = new THREE.Vector3().crossVectors(ng, u).normalize();
+      const sz = 0.42 + rnd() * 0.3;
+      bb.card(c, u, v, sz, sz, out, 0.35 + 0.65 * (c.y / 1.3));
+    }
+    this.maxBush = 1400;
+    this.bush = mk(bb.build(), foliageMaterial(leafT, { amp: 0.22, trans: 1.0 }), this.maxBush);
+    this.bush.customDepthMaterial = depthFor(leafT, 0.22);
+    // rocks
+    const rg = new THREE.IcosahedronGeometry(0.5, 2);
+    const rp = rg.attributes.position;
+    for (let i = 0; i < rp.count; i++) {
+      const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), l = Math.hypot(x, y, z);
+      const k = 0.5 + (vnoise(x * 3.1 + 7, z * 3.1 + y * 2.3) - 0.5) * 0.42;
+      rp.setXYZ(i, x / l * k, y / l * k * 0.7, z / l * k);
+    }
+    rg.computeVertexNormals();
+    this.maxRock = 700;
+    this.rocks = mk(rg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.93, metalness: 0 }), this.maxRock);
+    this.lastProp = { x: 1e9, z: 1e9 };
+
     // far ridges, silhouetted in haze
     this.ridges = [];
     for (const [R, hgt, seed, col] of [[780, 70, 3, 0x050809], [1250, 130, 11, 0x07090b]]) {
@@ -338,6 +365,7 @@ export class World {
     for (const r of this.ridges) r.position.set(camPos.x, 0, camPos.z);
     if (Math.hypot(px - this.lastTree.x, pz - this.lastTree.z) > 10) this.rebuildTrees(px, pz);
     if (Math.hypot(px - this.lastGrass.x, pz - this.lastGrass.z) > 6) this.rebuildGrass(px, pz);
+    if (Math.hypot(px - this.lastProp.x, pz - this.lastProp.z) > 8) this.rebuildProps(px, pz);
   }
 
   rebuildTrees(px, pz) {
@@ -364,6 +392,7 @@ export class World {
       this.trees.push({ x, z, r: 0.28 * sc });
       if (kind === 0 && nb < this.maxTrees) {
         this.bTrunk.setMatrixAt(nb, m); this.bCanopy.setMatrixAt(nb, m);
+        const birch = hash2(i + 41, j - 13) > 0.62; col.setRGB(birch ? 2.4 : 1, birch ? 2.3 : 1, birch ? 2.2 : 1); this.bTrunk.setColorAt(nb, col);
         col.setHSL(0.27 - h * h * 0.2, 0.55 + 0.2 * h, 0.2 + 0.1 * (1 - h)); col.multiplyScalar(1.6);
         this.bCanopy.setColorAt(nb, col); nb++;
       } else if (kind === 1 && np < this.maxTrees) {
@@ -372,10 +401,37 @@ export class World {
         this.pCanopy.setColorAt(np, col); np++;
       }
     }
-    this.bTrunk.count = this.bCanopy.count = nb; this.pTrunk.count = this.pCanopy.count = np;
+    this.bTrunk.count = this.bCanopy.count = nb; this.bTrunk.instanceColor.needsUpdate = true; this.pTrunk.count = this.pCanopy.count = np;
     for (const o of [this.bTrunk, this.bCanopy, this.pTrunk, this.pCanopy]) {
       o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true;
     }
+  }
+
+  rebuildProps(px, pz) {
+    this.lastProp = { x: px, z: pz };
+    const cell = 4.5, R = 90, i0 = Math.floor((px - R) / cell), i1 = Math.floor((px + R) / cell);
+    const j0 = Math.floor((pz - R) / cell), j1 = Math.floor((pz + R) / cell);
+    let nb = 0, nr = 0; const m = this._m, q = this._q, e = this._e, col = this._c;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = (i + hash2(i + 3, j + 17)) * cell, z = (j + hash2(i - 5, j + 2)) * cell;
+      if ((x - px) ** 2 + (z - pz) ** 2 > R * R) continue;
+      const d = roadDist(x, z);
+      const h = hash2(i * 13 + 5, j * 7 + 1);
+      e.set(0, hash2(i, j + 90) * 6.283, 0); q.setFromEuler(e);
+      if (d > 4.3 && h < 0.2 + 0.1 * Math.min(1, (d - 4) / 30) && nb < this.maxBush) {
+        const s = 0.7 + 1.0 * hash2(i + 8, j + 8);
+        m.compose(V3(x, groundHeight(x, z) - 0.05, z), q, V3(s, s * 0.9, s));
+        this.bush.setMatrixAt(nb, m);
+        col.setHSL(0.24 - 0.17 * hash2(i, j + 44) ** 2, 0.55, 0.3 + 0.1 * hash2(i + 2, j)); col.multiplyScalar(1.5); this.bush.setColorAt(nb, col); nb++;
+      } else if (d > 3.8 && h > 0.86 && nr < this.maxRock) {
+        const s = 0.35 + 1.1 * hash2(i + 21, j - 9) ** 2;
+        m.compose(V3(x, groundHeight(x, z) + 0.05 * s, z), q, V3(s * (0.8 + 0.6 * hash2(i, j + 6)), s, s * (0.8 + 0.5 * hash2(i + 6, j))));
+        this.rocks.setMatrixAt(nr, m);
+        const g = 0.22 + 0.2 * hash2(i + 3, j + 3); col.setRGB(g * 1.05, g * 0.95, g * 0.85); this.rocks.setColorAt(nr, col); nr++;
+      }
+    }
+    this.bush.count = nb; this.rocks.count = nr;
+    for (const o of [this.bush, this.rocks]) { o.instanceMatrix.needsUpdate = true; o.instanceColor.needsUpdate = true; }
   }
 
   rebuildGrass(px, pz) {
