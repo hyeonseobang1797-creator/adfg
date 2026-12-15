@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Golden Hour — Forest Drive</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;color:#f3e6d2}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  #intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;
+    background:radial-gradient(ellipse at 30% 80%,rgba(255,150,60,.18),rgba(0,0,0,.82) 60%),rgba(0,0,0,.55);transition:opacity 1.4s ease;z-index:5}
+  #intro.gone{opacity:0;pointer-events:none}
+  #intro h1{margin:0;font-weight:200;letter-spacing:.55em;font-size:clamp(22px,4vw,46px);text-indent:.55em}
+  #intro h2{margin:0;font-weight:300;letter-spacing:.35em;font-size:12px;opacity:.65;text-transform:uppercase}
+  #go{margin-top:12px;background:none;color:inherit;border:1px solid rgba(255,214,170,.55);padding:12px 38px;letter-spacing:.4em;font-size:13px;cursor:pointer;
+    text-transform:uppercase;transition:all .3s}
+  #go:hover{background:rgba(255,190,120,.16);border-color:#ffd9a8;box-shadow:0 0 28px rgba(255,160,70,.35)}
+  #keys{display:grid;grid-template-columns:auto auto;gap:6px 22px;font-size:12px;opacity:.75;letter-spacing:.12em;margin-top:10px;text-align:left}
+  #keys b{font-weight:500;color:#ffcf9a}
+  #hud{position:fixed;left:0;right:0;bottom:12px;text-align:center;font-size:11px;letter-spacing:.2em;opacity:0;transition:opacity 1s;pointer-events:none;text-transform:uppercase;text-shadow:0 1px 6px #000;z-index:4}
+  #hud.on{opacity:.55}
+  #hud.on.off{opacity:0}
+  #hud span{margin:0 10px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="intro">
+  <h2>Sunset &middot; Dirt road &middot; Driver's view</h2>
+  <h1>GOLDEN HOUR</h1>
+  <div id="keys">
+    <span><b>W / &uarr;</b> throttle</span><span><b>S / &darr;</b> brake &amp; reverse</span>
+    <span><b>A D / &larr; &rarr;</b> steer</span><span><b>Space</b> handbrake</span>
+    <span><b>Drag mouse</b> look around</span><span><b>C</b> cinema bars</span>
+    <span><b>M</b> mute</span><span><b>R</b> back on the road</span>
+  </div>
+  <button id="go">Start engine</button>
+</div>
+<div id="hud"><span><b id="spd">0</b> km/h</span><span>C cinema bars</span><span>M mute</span><span>R reset</span><span>H hide</span></div>
+<!--SCRIPT-->
+</body>
+</html>
